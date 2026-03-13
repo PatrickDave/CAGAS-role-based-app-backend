@@ -80,26 +80,54 @@ app.post('/api/login', async (req, res) => {
 });
 
 // PROTECTED ROUTES: GET user profile
-// Middleware: Authenticate JWT token
-function authenticateToken(req, res, next) {
-    const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[0] === 'Bearer' ? authHeader.split(' ')[1] : null;
-    if (!token) return res.status(401).json({ error: 'Token required' });
-
-    try {
-        const payload = jwt.verify(token, SECRET_KEY);
-        req.user = payload;
-        next();
-    } catch (err) {
-        return res.status(401).json({ error: 'Invalid or expired token' });
-    }
-}
-
 app.get('/api/profile', authenticateToken, (req, res) => {
     res.json({ user: req.user });
 });
 
+// ROLE-BASED PROTECTED ROUTE: GET user profile
+app.get('api/admin/dashboard', authenticateToken, authorizeRole('admin'), (req, res) => {
+    res.json({ message: 'Welcome to admin dashboard', data: 'Secret admin info' });
+});
+
+// PUBLIC ROUTE: Guest content
+app.get('api/content/guest', (req, res) => {
+    res.json({ message: 'Public content for all visitors' });
+});
+
+// MIDDLEWARE
+
+// Token authentication 
+function authenticateToken(req, res, next) {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+
+    if (!token) {
+        return res.status(401).json({ error: 'Access token required' });
+    }
+
+    jwt.verify(token, SECRET_KEY, (err, user) => {
+        if (err) return res.status(403).json({ error: 'Invalid or expired token' });
+        req.user = user; 
+        next();
+    });
+}   
+
+// Role authorization
+function authorizeRole(role) {
+    return (req, res, next) => {
+        if (req.user.role !== role) {
+            return res.status(403).json({ error: 'Access denied: insufficient permissions' });
+        }
+        next();
+    };
+}
+    
 // Start server
 app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+    console.log('✅ Backend running on http://localhost:${PORT}');
+    console.log('🔐 Try logging in with:');
+    console.log('   - Admin: username=admin, password=admin123');
+    console.log('  - User: username=alic, password=user123');
 });
+
+
